@@ -152,3 +152,6 @@ configs/experiment_dep/
 
 # Paper sources (kept locally, not part of the code release)
 paper/
+
+# Released model weights, unzipped from the GitHub Releases assets
+pretrained/

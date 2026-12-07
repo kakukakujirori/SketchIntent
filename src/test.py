@@ -556,7 +556,10 @@ def main():
     device = torch.device(args.device)
 
     # Load model and context
-    config_file = os.path.join(os.path.dirname(args.ckpt).replace("checkpoints", ".hydra"), "config.yaml")
+    # Run layout: <run>/checkpoints/<x>.ckpt next to <run>/.hydra/config.yaml.  Not a str.replace
+    # on "checkpoints": a folder of that name higher up the path would be rewritten too.
+    config_file = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(args.ckpt))),
+                               ".hydra", "config.yaml")
     cfg = OmegaConf.load(config_file)
     module = hydra.utils.instantiate(cfg.model)
     ckpt = torch.load(args.ckpt, map_location="cpu", weights_only=False)

@@ -5,12 +5,11 @@ Design intent has long been central to CAD because it enables parametric models 
 
 ## Clone This Repository
 
-Download and extract this repository first, then keep its path in `REPO_ROOT`.
+All commands below run from the repository root.
 
 ```bash
-# Download and extract this repository first
-unzip SketchIntent-75BE.zip -d SketchIntent
-export REPO_ROOT="$(pwd)/SketchIntent"
+git clone https://github.com/kakukakujirori/SketchIntent.git
+cd SketchIntent
 ```
 
 ## Install Dependencies
@@ -40,12 +39,12 @@ All datasets live under `data/`: the evaluation benchmark in `data/SketchIntent-
 
 ### SketchIntent-292 (Evaluation Benchmark)
 
-Our proposed benchmark dataset is available from the GitHub Releases page. Download it and extract it under `data/`.
+Download `SketchIntent-292.zip` from the [v.1.0.0 release](https://github.com/kakukakujirori/SketchIntent/releases/tag/v.1.0.0) and extract it under `data/`.
 ```bash
 unzip SketchIntent-292.zip -d data/
 rm SketchIntent-292.zip
 ```
-Read [data/SketchIntent-292/README.md](data/SketchIntent-292/README.md) for the details.
+Read [data/SketchIntent-292/README.md](data/SketchIntent-292/README.md) for the details. The geometries are derived from the [Fusion 360 Gallery Dataset](https://github.com/AutodeskAILab/Fusion360GalleryDataset), so the benchmark is distributed under the Fusion 360 Gallery Dataset Public License (included in the zip), not under this repository's MIT license.
 
 ### Validation Set (Pretrain / RL)
 
@@ -78,7 +77,7 @@ The script runs 12 parallel shards (logging per-shard progress to `/tmp/rule_aug
 ## Training
 
 Training is a two-phase pipeline: supervised pretraining on SketchGraphs, then RLOO
-fine-tuning with solver feedback. Configs live in [`configs/experiment/`](configs/experiment/) and are selected with Hydra's `experiment=` override. Checkpoints are written under `logs/train/runs/<timestamp>/checkpoints/`.
+fine-tuning with solver feedback. The pretrained model is our re-implementation of the constraint model of [Vitruvion](https://arxiv.org/abs/2109.14124), and the RLOO stage follows the solver-feedback framework of [Casey et al. (ICCV 2025)](https://openaccess.thecvf.com/content/ICCV2025/html/Casey_Aligning_Constraint_Generation_with_Design_Intent_in_Parametric_CAD_ICCV_2025_paper.html). Configs live in [`configs/experiment/`](configs/experiment/) and are selected with Hydra's `experiment=` override. Checkpoints are written under `logs/train/runs/<timestamp>/checkpoints/`.
 
 ```bash
 # 1. Supervised pretraining (autoregressive constraint generation)
@@ -97,7 +96,7 @@ python src/train.py experiment=rloo_solver_motion_dimrelalign
 
 - Pretraining runs DDP on 2 GPUs by default ([`configs/trainer/default.yaml`](configs/trainer/default.yaml)). On a single GPU, add `trainer.devices=1 trainer.accumulate_grad_batches=2` to keep the same effective batch size. The RLOO configs already use a single GPU.
 - The RLOO configs read the rule-augmented pseudo-reference (`data/processed/sg_filtered_unique_augmented.npy`) generated in the [Data](#data) section, so run that step first.
-- Before fine-tuning, set `pretrained_ckpt_path` in the chosen experiment config yaml to the checkpoint produced by pretraining:
+- Before fine-tuning, set `pretrained_ckpt_path` in the chosen experiment config yaml to the checkpoint produced by pretraining (or to the released Vitruvion, see [Pretrained Weights](#pretrained-weights)):
   ```yaml
   pretrained_ckpt_path: logs/train/runs/[yyyy-mm-dd_hh-mm-ss]/checkpoints/epoch_29.ckpt
   ```
@@ -109,7 +108,7 @@ python src/train.py experiment=rloo_solver_motion_dimrelalign
 Run inference over the 12 benchmark batches, writing one output directory per batch:
 
 ```bash
-CKPT=logs/train/runs/<timestamp>/checkpoints/<checkpoint>.ckpt
+CKPT=logs/train/runs/<timestamp>/checkpoints/<checkpoint>.ckpt   # or pretrained/ours/checkpoints/model.ckpt
 OUT=model_outputs/<my_run_name>
 
 for split in $(seq 0 11); do
@@ -146,8 +145,44 @@ python src/eval/viz/compare.py model_outputs/run_a model_outputs/run_b
 
 ### Pretrained Weights
 
-Reproducing the paper's evaluation does not require any checkpoint: the [Evaluation](#evaluation) and [Visualization](#visualization) tools score the provided model predictions (`model_outputs/`) against SketchIntent-292 directly. Pretrained and RLOO-fine-tuned checkpoints are needed only to run [Inference](#inference) from scratch or to continue [Training](#training), and will be released on publication. Once available, place a checkpoint anywhere and pass it via `--ckpt` (inference) or `pretrained_ckpt_path` in the experiment config (fine-tuning).
+The [v1.1.0 release](https://github.com/kakukakujirori/SketchIntent/releases/tag/v1.1.0) provides the three models of the paper and their predictions on SketchIntent-292:
+
+| Asset | Contents |
+|---|---|
+| `vitruvion_sft.zip` | Vitruvion (Base in the paper): supervised pretraining on SketchGraphs |
+| `solver_rl.zip` | Solver-RL (λ_D = 1): 70k RLOO steps from Vitruvion |
+| `ours.zip` | Ours (MotionReward + DimRelAlign): 70k RLOO steps from Vitruvion |
+| `model_outputs.zip` | the predictions of the three models used in the paper |
+
+```bash
+for m in vitruvion_sft solver_rl ours; do unzip $m.zip -d pretrained/; done
+unzip model_outputs.zip   # -> model_outputs/{pretrained, rloo_solver_rl_coeff1.0_step_70000, rloo_solver_motion_dimrelalign_step_70000}/
+```
+
+Each model folder mirrors a training run: `pretrained/<model>/checkpoints/model.ckpt` holds the weights and `pretrained/<model>/.hydra/config.yaml` the model config that `src/test.py` builds the network from. Pass `--ckpt pretrained/ours/checkpoints/model.ckpt` to [Inference](#inference), or set `pretrained_ckpt_path: pretrained/vitruvion_sft/checkpoints/model.ckpt` to run the RLOO stage of [Training](#training) from the released Vitruvion.
+
+Reproducing the paper's evaluation needs no checkpoint: [Evaluation](#evaluation) and [Visualization](#visualization) score the provided predictions directly.
 
 ### Reproducing the Paper
 
 Please find [`ablation/README.md`](ablation/README.md) for the scripts to reproduce the paper's evaluation, and [`appendix_exp/README.md`](appendix_exp/README.md) for the supplementary analyses of Appendix A.2.2 and A.5–A.8 (Fig. 8, Tables 8–12).
+
+## Citation
+
+```bibtex
+@inproceedings{kakuda2027motion,
+  title     = {Motion Subspace Canonicalization for Design-Intent Evaluation in CAD Sketches},
+  author    = {Kakuda, Ryotaro and Li, Chen and Li, Shijie and Yang, Xiaofeng and Lin, Guosheng and Liu, Fayao},
+  booktitle = {Proceedings of the IEEE/CVF Winter Conference on Applications of Computer Vision (WACV)},
+  year      = {2027}
+}
+```
+
+## License
+
+The code and the pretrained weights are released under the [MIT License](LICENSE). The SketchIntent-292 benchmark has its own license (see [Data](#sketchintent-292-evaluation-benchmark)).
+
+Parts of the code are adapted from the following projects, also under the MIT License (same terms as [LICENSE](LICENSE)):
+
+- `sketchgraphs/` from [SketchGraphs](https://github.com/PrincetonLIPS/SketchGraphs): Copyright (c) 2020 Ari Seff, Yaniv Ovadia, Wenda Zhou, Ryan P. Adams
+- `src/utils/`, and the layout of `configs/` and `src/train.py`, from [Lightning-Hydra-Template](https://github.com/ashleve/lightning-hydra-template): Copyright (c) 2021 ashleve
