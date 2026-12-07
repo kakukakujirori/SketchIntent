@@ -149,3 +149,6 @@ model_outputs_iter5/
 # Deprecated
 scripts_dep/
 configs/experiment_dep/
+
+# Released model weights, unzipped from the GitHub Releases assets
+pretrained/

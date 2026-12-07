@@ -9,12 +9,9 @@ DATA_EVAL_ROOT = REPO_ROOT / "data/SketchIntent-292"
 
 ANNOTATION_LABELS = frozenset({"D", "E", "J", "R", "S", "T"})
 
-# Edit these paths when model inference outputs are available. Each root must
-# mirror data/SketchIntent-292, i.e. contain 0-11 subdirectories with <sketch_id>.py files.
-# Sec.5 model rows. solver_rl -> DimParsimony c1 at its converged best step 70000
-# (single-shot / iter1; the run stopped at 70k with FC 0.750, DoF 4.64 = its max
-# operating point, NOT matched to Ours). Previous Sec.5 numbers used an older
-# solver-only ("c0") iter5 output at model_outputs/solver_rl.
+# The model rows of the Sec. 5 table: the paper's three models as unpacked from
+# model_outputs.zip.  Each root mirrors data/SketchIntent-292 (batches 0-11 holding
+# <sketch_id>.py); point a label at another directory to score your own run.
 MODEL_OUTPUT_ROOTS = {
     "base": REPO_ROOT / "model_outputs" / "pretrained",
     "solver_rl": REPO_ROOT / "model_outputs" / "rloo_solver_rl_coeff1.0_step_70000",

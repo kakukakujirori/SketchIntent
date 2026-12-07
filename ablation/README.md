@@ -26,13 +26,16 @@ Inputs are fixed to two locations:
 The model runs to compare are configured in
 [`src/eval/config.py`](../src/eval/config.py) via `MODEL_OUTPUT_ROOTS`
 (label → `model_outputs/<run>` directory). Each configured root must contain
-batch subdirectories `0`–`11` with per-sketch `<sketch_id>.py` files:
+batch subdirectories `0`–`11` with per-sketch `<sketch_id>.py` files. The
+defaults are the paper's three models as unpacked from `model_outputs.zip` (see
+[Pretrained Weights](../README.md#pretrained-weights)); point a label at another
+directory to score your own run:
 
 ```python
 MODEL_OUTPUT_ROOTS = {
-    "base": REPO_ROOT / "model_outputs" / "base",
-    "solver_rl": REPO_ROOT / "model_outputs" / "<your_solver_rl_run>",
-    # add "ours": REPO_ROOT / "model_outputs" / "<ours_run>", etc.
+    "base": REPO_ROOT / "model_outputs" / "pretrained",
+    "solver_rl": REPO_ROOT / "model_outputs" / "rloo_solver_rl_coeff1.0_step_70000",
+    "ours": REPO_ROOT / "model_outputs" / "rloo_solver_motion_dimrelalign_step_70000",
 }
 ```
 
