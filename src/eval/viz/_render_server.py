@@ -3,16 +3,16 @@
 Boots the real FreeCAD GUI once (headless, under ``xvfb-run``) and then services
 requests over a localhost TCP socket.  Unlike a plain screenshot server it keeps
 each sketch **loaded as a live session**, so the client can drag primitive
-vertices (``movePoint`` -> the solver re-solves -> the under-constrained sketch
+vertices (``moveGeometry`` -> the solver re-solves -> the under-constrained sketch
 deforms) and drag dimension labels, re-rendering after every edit.
 
 Each render enters the Sketcher *edit* mode so the native constraint
 glyphs/dimensions are drawn, frames the geometry, and captures only the GL
 viewport (no toolbar / task-panel chrome).
 
-Run with the FreeCAD-build Python and a display::
+Run with the Python of the conda env that has FreeCAD installed, and a display::
 
-    xvfb-run -a <freecad-python> _render_server.py --port 8765
+    xvfb-run -a python _render_server.py --port 8765
 
 Protocol: newline-delimited JSON.  Request ``{"op": ...}``:
 
@@ -40,7 +40,7 @@ import json
 import math
 import os
 import socketserver
-import sys
+import tempfile
 import traceback
 from collections import OrderedDict
 
@@ -55,8 +55,7 @@ def log(msg: str) -> None:
         pass
 
 
-sys.path.insert(0, os.path.expanduser("~/github/FreeCAD/build/release/lib"))
-
+import freecad  # noqa: E402,F401  conda-forge's shim that puts FreeCAD's lib/ on sys.path
 import FreeCAD  # noqa: E402
 import FreeCADGui as Gui  # noqa: E402
 import Part  # noqa: E402
@@ -68,7 +67,8 @@ _STRIP_TYPES = _DIM_TYPES | {"Block"}
 MARGIN = 2.5           # camera-height / geometry-extent (room to deform + zoom-out)
 LABEL_FRAC = 0.07      # datum-label leader length as a fraction of extent
 MAX_SESSIONS = 8
-TMP_PNG = "/tmp/_compare_render.png"
+# Per-process, so two viewers on one machine don't overwrite each other's frames.
+TMP_PNG = os.path.join(tempfile.gettempdir(), f"_compare_render_{os.getpid()}.png")
 _BG_COLOR = "#1a4060"    # flat bg for offscreen render (midpoint of the gradient)
 
 # SoDatumLabel::Type enum order (FreeCAD src/Gui/SoDatumLabel.h), used to read
@@ -486,13 +486,15 @@ def _geom_extent(sess: Session) -> float:
     return 1.0
 
 
-def _ensure_edit(sess: Session) -> None:
+def _ensure_edit(sess: Session) -> bool:
     """Enter Sketcher edit mode for this session (so glyphs/dimensions draw),
     switching away from any other session.  Persistent: a no-op when already
-    editing this one, which is what makes repeated drag renders fast."""
+    editing this one, which is what makes repeated drag renders fast.
+
+    Returns True when the edited sketch was switched."""
     global _CURRENT_EDIT
     if _CURRENT_EDIT is sess:
-        return
+        return False
     if _CURRENT_EDIT is not None and _CURRENT_EDIT.gdoc is not None:
         try:
             _CURRENT_EDIT.gdoc.resetEdit()
@@ -502,10 +504,11 @@ def _ensure_edit(sess: Session) -> None:
     _CURRENT_EDIT = sess
     for _ in range(3):
         Gui.updateGui()
+    return True
 
 
 def _render(sess: Session, w: int, h: int, frame, settle: int = 2) -> str:
-    _ensure_edit(sess)
+    switched = _ensure_edit(sess)
     view = sess.view
     cam = view.getCameraNode()
     cx, cy, height = frame
@@ -521,6 +524,12 @@ def _render(sess: Session, w: int, h: int, frame, settle: int = 2) -> str:
     # do a fresh offscreen render from the scene graph rather than grabbing
     # the viewport framebuffer, which can be stale after a session switch.
     view.saveImage(TMP_PNG, int(w), int(h), _BG_COLOR)
+    if switched:
+        # Right after an edit switch the first grab can still be blank (handles
+        # drawn over an empty panel until the next drag); settle and grab again.
+        for _ in range(2):
+            Gui.updateGui()
+        view.saveImage(TMP_PNG, int(w), int(h), _BG_COLOR)
     with open(TMP_PNG, "rb") as f:
         return base64.b64encode(f.read()).decode()
 
@@ -602,7 +611,8 @@ def handle_request(req: dict) -> dict:
         if op == "move":
             P = sess.sketch.Placement
             local = P.inverse().multVec(FreeCAD.Vector(float(req["x"]), float(req["y"]), 0))
-            sess.sketch.movePoint(int(req["geo"]), int(req["pos"]), local, 0)
+            # Not movePoint: FreeCAD 1.1 renamed it to moveGeometry (same signature).
+            sess.sketch.moveGeometry(int(req["geo"]), int(req["pos"]), local, 0)
             sess.sketch.recompute()
         elif op == "move_label":
             _apply_label_move(sess, int(req["constr"]),

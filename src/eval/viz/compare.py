@@ -7,7 +7,7 @@ For every sketch the two runs share, shows the **real FreeCAD Sketcher rendering
 of folder1's and folder2's predicted constraint sets side by side (and, optionally,
 the human ground-truth from ``data/SketchIntent-292``).  Each panel is interactive:
 
-* **drag a primitive vertex** -> ``movePoint`` -> the solver re-solves -> an
+* **drag a primitive vertex** -> ``moveGeometry`` -> the solver re-solves -> an
   under-constrained sketch *deforms* so you can see its remaining DoF;
 * **drag a dimension label** to reposition it;
 * mouse wheel = zoom, drag empty space = pan; per-panel reset discards edits.
@@ -18,7 +18,7 @@ every edit, a fresh PNG of the viewport (no toolbar chrome) plus the draggable
 handle positions and the camera framing.  This process is a thin FastAPI app that
 proxies those ops and serves a single-page UI.
 
-Run with the FreeCAD-build Python (the one that can ``import FreeCAD``).
+Run with the Python of the conda env that has FreeCAD installed.
 
 Options:
     --gt-dir DIR   ground-truth root (default: <repo>/data/SketchIntent-292)
