@@ -149,3 +149,6 @@ model_outputs_iter5/
 # Deprecated
 scripts_dep/
 configs/experiment_dep/
+
+# Paper sources (kept locally, not part of the code release)
+paper/

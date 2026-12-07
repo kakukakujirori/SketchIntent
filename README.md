@@ -150,4 +150,4 @@ Reproducing the paper's evaluation does not require any checkpoint: the [Evaluat
 
 ### Reproducing the Paper
 
-Please find [`ablation/README.md`](ablation/README.md) for the scripts to reproduce the paper's evaluation.
+Please find [`ablation/README.md`](ablation/README.md) for the scripts to reproduce the paper's evaluation, and [`appendix_exp/README.md`](appendix_exp/README.md) for the supplementary analyses of Appendix A.2.2 and A.5–A.8 (Fig. 8, Tables 8–12).
