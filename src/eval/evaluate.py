@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Quantitative evaluation of a model-output directory against the fiverr benchmark.
+"""Quantitative evaluation of a model-output directory against SketchIntent-292.
 
     python evaluate.py <Pred dir> [<GT dir>]
 
@@ -25,12 +25,9 @@ C. Reference geometry metrics (predicted sketch vs each human GT; FreeCAD + the
    angles plus placement_sim (S_place, the dimensional-placement axis).
 
    The angles are computed by the reward's public ``compute_h_theta_metrics``,
-   so this tool reports exactly the quantities the model optimizes.  motion_full
-   and leak_dimensional use the paper's padded principal-angle distance (Sec. 4,
-   Eq. 4); motion_relational here is the reward's *symmetric* variant, which
-   coincides with the paper's padded theta_motion^rel only when the pred / GT
-   relational-subspace dimensions match.  The paper's Sec. 5 metric table (padded
-   throughout) is produced by ``ablation/run_motion.py``, not this tool.
+   so this tool reports exactly the quantities the model optimizes; all three use
+   the paper's padded principal-angle distance (Sec. 4).  The paper's Sec. 5
+   metric table is produced by ``ablation/run_motion.py``, not this tool.
 
 Notes
 -----

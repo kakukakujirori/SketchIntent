@@ -17,7 +17,7 @@ export REPO_ROOT="$(pwd)/SketchIntent"
 
 ```bash
 # Create environment (use mamba instead of conda if preferred)
-conda create -y -n sketch_intent python=3.11 freecad -c conda-forge
+conda create -y -n sketch_intent python=3.11 freecad=1.1.3 -c conda-forge
 conda activate sketch_intent
 
 # Ensure Conda's newer C++ libraries are preferred (prevents CXXABI_1.3.15 not found errors)
@@ -31,6 +31,8 @@ conda deactivate && conda activate sketch_intent
 
 pip install -r requirements.txt
 ```
+
+**Note on the FreeCAD version:** Keep FreeCAD at 1.1.3; other versions are untested, and the Sketcher Python API changes between releases. The paper's numbers were computed with FreeCAD 1.0.2 plus a custom solver-status patch (kept on the `repro` branch). Evaluating the provided predictions in `model_outputs/` reads their recorded solver statuses from `results.json`, so it is unaffected. Re-running inference, however, gives slightly different predictions for some sketches, even between two runs on the same machine: floating-point round-off in FreeCAD's preprocessing flips a few sampled tokens. This shifts the fully- / under-constrained rates by about ±1 percentage point.
 
 ## Data
 
@@ -93,6 +95,7 @@ python src/train.py experiment=rloo_solver_motion_dimrelalign
 
 **Notes:**
 
+- Pretraining runs DDP on 2 GPUs by default ([`configs/trainer/default.yaml`](configs/trainer/default.yaml)). On a single GPU, add `trainer.devices=1 trainer.accumulate_grad_batches=2` to keep the same effective batch size. The RLOO configs already use a single GPU.
 - The RLOO configs read the rule-augmented pseudo-reference (`data/processed/sg_filtered_unique_augmented.npy`) generated in the [Data](#data) section, so run that step first.
 - Before fine-tuning, set `pretrained_ckpt_path` in the chosen experiment config yaml to the checkpoint produced by pretraining:
   ```yaml

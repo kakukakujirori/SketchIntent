@@ -530,7 +530,10 @@ def main():
             print(f"Wrapped single python file in {input_data_dir}")
 
         print(f"Pre-processing python data from {input_data_dir}...")
-        tmp_npy = "/tmp/test_data.npy"
+        # Not a fixed /tmp path: concurrent runs would read each other's converted
+        # inputs.  Kept alive until main() returns, since the dataset mmaps the npy.
+        npy_dir = tempfile.TemporaryDirectory(prefix="test_npy_")
+        tmp_npy = os.path.join(npy_dir.name, "test_data.npy")
         try:
             # 1. Convert to npy
             subprocess.run([sys.executable, "scripts/convert_freecad_to_seq.py",

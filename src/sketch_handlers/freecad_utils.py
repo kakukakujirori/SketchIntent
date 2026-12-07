@@ -1,12 +1,13 @@
 from typing import TYPE_CHECKING, Any
-import sys
 import os
 
 
-def ensure_freecad_imported(libpath: str = "~/github/FreeCAD/build/release/lib") -> tuple[Any, Any, Any]:
+def ensure_freecad_imported() -> tuple[Any, Any, Any]:
     """
-    Safely imports and returns FreeCAD modules (FreeCAD, Part, Sketcher).
-    Ensures the path is set up correctly before importing.
+    Imports and returns the FreeCAD modules (FreeCAD, Part, Sketcher).
+
+    ``import freecad`` is conda-forge's shim that puts FreeCAD's lib/ on sys.path,
+    so this works in any env where the ``freecad`` package is installed.
 
     Returns:
         tuple: (FreeCAD, Part, Sketcher) modules.
@@ -15,20 +16,24 @@ def ensure_freecad_imported(libpath: str = "~/github/FreeCAD/build/release/lib")
         ImportError: If FreeCAD modules cannot be found or imported.
     """
     try:
-        import freecad
+        import freecad  # noqa: F401
         import FreeCAD
         import Part
         import Sketcher
         return FreeCAD, Part, Sketcher
     except ImportError as e:
         raise ImportError(f"Failed to import FreeCAD modules: {e}. "
-                          "Ensure you are running in an environment with FreeCAD available "
-                          "or that the path is configured correctly.") from e
+                          "Install FreeCAD into this environment, e.g. "
+                          "`conda install -c conda-forge freecad=1.1.3`.") from e
 
 
 def get_solver_status(fc_sketch) -> dict[str, Any]:
     """
-    Emulates the custom getSolverStatus() for a FreeCAD sketch using native FreeCAD 1.0 APIs.
+    Solver diagnostics from the native FreeCAD 1.1 API, in the dict format of the
+    patched ``getSolverStatus()`` (FreeCAD 1.0.2) the paper's numbers were computed
+    with.  Status precedence is the same: Malformed > OverConstrained (DoF < 0) >
+    Conflicting > Redundant > Failed > Converged.  Unlike the patch, partially
+    redundant constraints also count as Redundant.
     """
     solve_ret = fc_sketch.solve()
 
