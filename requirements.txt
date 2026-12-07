@@ -3,7 +3,6 @@ einops
 fastapi
 hydra-core
 hydra-colorlog
-huggingface_hub
 lightning
 lz4
 matplotlib
